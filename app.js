@@ -148,6 +148,7 @@ function goto(view) {
   window.scrollTo(0, 0);
   if (view === "today") renderToday();
   if (view === "add") {
+    currentMeal = guessMeal(); // 每次进记录页重新判断是哪一顿
     renderFoods();
     $("#search").focus({ preventScroll: true });
   }
@@ -251,23 +252,37 @@ function renderToday() {
     .join("");
 
   renderTips(entries, tot, tg, isToday, dp, key);
-  renderMeals(entries, key);
+  renderMeals(entries, key, tg);
 }
 
-function renderMeals(entries, key) {
+function renderMeals(entries, key, tg) {
   const box = $("#meal-list");
+  const planned = mealNames();
+  // 每顿正餐的建议量：全天目标平分到正餐（加餐不单独留预算）
+  const perMeal = tg ? { kcal: r0(tg.kcal / planned.length), p: r0(tg.p / planned.length) } : null;
+
   if (!entries.length) {
-    box.innerHTML = `<div class="empty">还没有记录，点下面的按钮开始吧</div>`;
+    box.innerHTML = `<div class="empty">还没有记录，点下面的按钮开始吧${
+      perMeal ? `<br><small>一天 ${planned.length} 顿，每顿约 ${perMeal.kcal} kcal、蛋白质约 ${perMeal.p}g</small>` : ""
+    }</div>`;
     return;
   }
-  const meals = ["早餐", "午餐", "晚餐", "加餐"];
+  // 计划中的正餐 + 加餐 + 以前用别的设置记下的餐次（改了顿数后旧记录也不会消失）
+  const extra = [...new Set(entries.map((e) => e.meal))].filter((m) => !planned.includes(m) && m !== "加餐");
+  const meals = [...planned, "加餐", ...extra];
   box.innerHTML = meals
     .map((m) => {
       const list = entries.filter((e) => e.meal === m);
-      if (!list.length) return "";
+      const isPlanned = planned.includes(m);
+      if (!list.length && !(isPlanned && perMeal)) return "";
       const sum = r0(list.reduce((s, e) => s + e.kcal, 0));
+      const p = r0(list.reduce((s, e) => s + e.p, 0));
+      const hint = isPlanned && perMeal ? `<small class="meal-hint">建议约 ${perMeal.kcal} kcal · 蛋白质 ${perMeal.p}g${list.length ? `（已吃 ${p}g）` : ""}</small>` : "";
+      if (!list.length) {
+        return `<div class="meal-group"><h3><span>${m}</span><span class="muted">还没记录</span></h3>${hint}</div>`;
+      }
       return `<div class="meal-group">
-        <h3><span>${m}</span><span>${sum} kcal</span></h3>
+        <h3><span>${m}</span><span>${sum} kcal</span></h3>${hint}
         ${list
           .map(
             (e) => `<div class="entry">
@@ -349,9 +364,17 @@ function renderTips(entries, tot, tg, isToday, dp, key) {
           return `${f.name} 1${f.unit}（+${r0((f.p * g) / 100)}g 蛋白，${r0((f.kcal * g) / 100)} kcal）`;
         });
       const lowBudget = isToday && kcalLeft < 200;
+      // 还没吃的正餐，把缺口平摊过去（两餐时每顿要扛得更多）
+      const left = isToday ? mealNames().filter((m) => !entries.some((e) => e.meal === m)) : [];
+      const each = left.length ? r0(pGap / left.length) : 0;
+      let spread = "";
+      if (left.length === 1) spread = `${left[0]}至少吃 <b>${each}g</b> 蛋白质。`;
+      else if (left.length > 1) spread = `接下来的${left.join("、")}，每顿至少吃 <b>${each}g</b> 蛋白质。`;
+      // 一顿吃太多蛋白质不现实，建议拆一部分到加餐
+      if (each > 60) spread += `一顿很难吃这么多，可以拿一部分放到加餐（比如蛋白粉、无糖酸奶、鸡蛋）。`;
       add(
         "warn",
-        `蛋白质还差 <b>${r0(pGap)}g</b>。${isToday ? "可以补充" : "下次可以多吃"}：<br>${picks.join("<br>")}` +
+        `蛋白质还差 <b>${r0(pGap)}g</b>。${spread}${isToday ? "可以补充" : "下次可以多吃"}：<br>${picks.join("<br>")}` +
           (lowBudget ? `<br>今天的热量余额不多了，明天可以把一部分主食和零食换成上面这些。` : "")
       );
     } else if (tot.p >= tg.p * 0.9) {
@@ -410,15 +433,42 @@ $("#next-day").addEventListener("click", () => {
 });
 
 // ============ 记录页 ============
-let currentMeal = guessMeal();
+// 一天吃几顿（在「我的」里设置）；“加餐”始终可选，不算在正餐里
+const MEAL_PLANS = {
+  three: { label: "一日三餐（早餐 / 午餐 / 晚餐）", meals: ["早餐", "午餐", "晚餐"] },
+  "lunch-dinner": { label: "一日两餐（午餐 / 晚餐）", meals: ["午餐", "晚餐"] },
+  "breakfast-dinner": { label: "一日两餐（早餐 / 晚餐）", meals: ["早餐", "晚餐"] },
+  "first-second": { label: "一日两餐（第一餐 / 第二餐）", meals: ["第一餐", "第二餐"] },
+};
+
+function mealNames() {
+  return (MEAL_PLANS[profile && profile.mealPlan] || MEAL_PLANS.three).meals;
+}
+
+let currentMeal = null;
 let currentCat = "全部";
 
+// 猜这次记的是哪一顿
 function guessMeal() {
+  const meals = mealNames();
   const h = new Date().getHours();
-  if (h < 10) return "早餐";
-  if (h < 15) return "午餐";
-  if (h >= 17 && h < 21) return "晚餐";
+  if (meals.length === 3) {
+    if (h < 10) return "早餐";
+    if (h < 15) return "午餐";
+    if (h >= 17 && h < 21) return "晚餐";
+    return "加餐";
+  }
+  // 两餐：按正在看的那天，哪顿还没记就是哪顿；下午 4 点后默认第二顿
+  const entries = logs[dateKey(viewDate)] || [];
+  const has = (m) => entries.some((e) => e.meal === m);
+  if (!has(meals[0]) && h < 16) return meals[0];
+  if (!has(meals[1])) return meals[1];
   return "加餐";
+}
+
+function renderMealSeg() {
+  $("#meal-seg").innerHTML = [...mealNames(), "加餐"].map((m) => `<button data-meal="${m}">${m}</button>`).join("");
+  setSeg($("#meal-seg"), "meal", currentMeal);
 }
 
 function setSeg(seg, attr, value) {
@@ -446,7 +496,7 @@ $("#cat-chips").addEventListener("click", (e) => {
 });
 
 function renderFoods() {
-  setSeg($("#meal-seg"), "meal", currentMeal);
+  renderMealSeg();
   renderChips();
   const q = $("#search").value.trim();
   let list = allFoods();
@@ -656,7 +706,7 @@ function fillProfileForm() {
   form.elements.targetDate.min = dateKey(dateAfter(7));
   if (profile) {
     formSex = profile.sex;
-    for (const k of ["age", "height", "weight", "bodyFat", "activity", "goal", "deficit", "targetWeight", "targetDate"]) {
+    for (const k of ["age", "height", "weight", "bodyFat", "activity", "mealPlan", "goal", "deficit", "targetWeight", "targetDate"]) {
       if (profile[k] != null) form.elements[k].value = profile[k];
     }
     renderProfileResult();
@@ -675,6 +725,7 @@ $("#profile-form").addEventListener("submit", (e) => {
     weight: +el.weight.value,
     bodyFat: el.bodyFat.value ? +el.bodyFat.value : null,
     activity: +el.activity.value,
+    mealPlan: el.mealPlan.value,
     goal: el.goal.value,
     deficit: +el.deficit.value,
     targetWeight: +el.targetWeight.value > 0 ? +el.targetWeight.value : null,
@@ -689,6 +740,18 @@ $("#profile-form").addEventListener("submit", (e) => {
   toast("已保存");
   $("#profile-result").scrollIntoView({ behavior: "smooth" });
 });
+
+// 按顿数说明每顿该吃多少
+function mealPlanNote(t) {
+  const meals = mealNames();
+  const kcal = r0(t.kcal / meals.length);
+  const p = r0(t.p / meals.length);
+  let txt = `<p class="note">一天 ${meals.length} 顿（${meals.join("、")}），每顿约 <b>${kcal} kcal</b>、蛋白质约 <b>${p}g</b>。`;
+  if (meals.length === 2) {
+    txt += `两餐每顿的量会比较大，建议每顿先吃蛋白质和蔬菜、再吃主食，更容易吃饱也不容易超。`;
+  }
+  return txt + "</p>";
+}
 
 function renderProfileResult() {
   const t = calcTargets(profile);
@@ -750,6 +813,7 @@ function renderProfileResult() {
       <div><small>脂肪</small><b>${t.f} g</b></div>
       <div><small>计算公式</small><b style="font-size:13px">${t.formula}</b></div>
     </div>
+    ${mealPlanNote(t)}
     ${note}`;
   $("#profile-result").classList.remove("hidden");
 }
