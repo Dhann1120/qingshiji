@@ -73,7 +73,23 @@
           <button data-meal="晚餐">晚餐</button>
           <button data-meal="加餐">加餐</button>
         </div>
-        <input id="search" type="search" placeholder="搜索食物，如：米饭、鸡胸肉" autocomplete="off" />
+        <label class="snap-btn">
+          <input id="snap-input" type="file" accept="image/*" hidden />
+          📷 拍照识别食物
+        </label>
+        <div id="snap-panel" class="snap-panel hidden">
+          <div class="snap-head">
+            <img id="snap-img" alt="" />
+            <div class="snap-info">
+              <div id="snap-status" class="snap-status"></div>
+              <div id="snap-bar-wrap" class="snap-bar hidden"><div id="snap-bar"></div></div>
+            </div>
+            <button id="snap-close" class="del" aria-label="关闭">×</button>
+          </div>
+          <ul id="snap-results" class="food-list"></ul>
+          <p id="snap-hint" class="muted hidden">识别在手机本地完成，照片不会上传。只能认出食物种类，份量要你自己调；一张照片里有好几样，可以挨个点选。</p>
+        </div>
+        <input id="search" type="search" placeholder="或者搜索食物，如：米饭、鸡胸肉" autocomplete="off" />
         <div id="cat-chips" class="chips"></div>
         <ul id="food-results" class="food-list"></ul>
         <button id="open-custom" class="ghost block">找不到？添加自定义食物</button>
@@ -261,6 +277,7 @@
   <script src="foods.js"></script>
   <script src="plan.js"></script>
   <script src="weight.js"></script>
+  <script src="recognize.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

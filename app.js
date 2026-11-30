@@ -480,7 +480,7 @@ let sheetFood = null;
 let sheetUnit = "unit";
 let sheetPhoto = null;
 
-function openSheet(food) {
+function openSheet(food, photo = null) {
   sheetFood = food;
   sheetPhoto = null;
   const hasUnit = food.unit && food.ug;
@@ -493,6 +493,7 @@ function openSheet(food) {
   $("#amount").value = hasUnit ? 1 : 100;
   $("#photo").value = "";
   $("#photo-preview").classList.add("hidden");
+  if (photo) setSheetPhoto(photo); // 拍照识别带过来的照片
   setSeg($("#unit-seg"), "unit", sheetUnit);
   updatePreview();
   $("#sheet").classList.remove("hidden");
@@ -534,23 +535,32 @@ $("#unit-seg").addEventListener("click", (e) => {
 });
 
 // 拍照：压缩到小图再存，避免占满存储
-$("#photo").addEventListener("change", (e) => {
+function compressPhoto(file, max = 320) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const s = Math.min(1, max / Math.max(img.width, img.height));
+      const cv = document.createElement("canvas");
+      cv.width = img.width * s;
+      cv.height = img.height * s;
+      cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+      URL.revokeObjectURL(img.src);
+      resolve(cv.toDataURL("image/jpeg", 0.6));
+    };
+    img.onerror = reject;
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+function setSheetPhoto(dataUrl) {
+  sheetPhoto = dataUrl;
+  $("#photo-preview").src = dataUrl;
+  $("#photo-preview").classList.remove("hidden");
+}
+
+$("#photo").addEventListener("change", async (e) => {
   const file = e.target.files[0];
-  if (!file) return;
-  const img = new Image();
-  img.onload = () => {
-    const max = 320;
-    const s = Math.min(1, max / Math.max(img.width, img.height));
-    const cv = document.createElement("canvas");
-    cv.width = img.width * s;
-    cv.height = img.height * s;
-    cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
-    sheetPhoto = cv.toDataURL("image/jpeg", 0.6);
-    $("#photo-preview").src = sheetPhoto;
-    $("#photo-preview").classList.remove("hidden");
-    URL.revokeObjectURL(img.src);
-  };
-  img.src = URL.createObjectURL(file);
+  if (file) setSheetPhoto(await compressPhoto(file));
 });
 
 function closeSheet() {
@@ -805,6 +815,7 @@ $("#import-file").addEventListener("change", async (e) => {
 }
 initPlan();
 initWeight();
+initRecognize();
 
 // 离线缓存（只在 https 或 localhost 下可用）
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {

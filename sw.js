@@ -1,5 +1,8 @@
-// 离线缓存：优先走网络（保证拿到最新版本），没网时用缓存
-const CACHE = "qsj-v1";
+// 离线缓存
+// - 页面和脚本：优先走网络（保证拿到最新版本），没网时用缓存
+// - 识别模型（ml/）：优先用缓存，只下载一次；单独一个缓存，应用更新时不会被清掉
+const CACHE = "qsj-v2";
+const ML_CACHE = "qsj-ml-v1"; // 换模型文件时才改这个
 const FILES = [
   "./",
   "./index.html",
@@ -7,6 +10,7 @@ const FILES = [
   "./foods.js",
   "./plan.js",
   "./weight.js",
+  "./recognize.js",
   "./app.js",
   "./manifest.webmanifest",
   "./icons/icon-192.png",
@@ -20,13 +24,30 @@ self.addEventListener("install", (e) => {
 
 self.addEventListener("activate", (e) => {
   e.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== ML_CACHE).map((k) => caches.delete(k))))
   );
   self.clients.claim();
 });
 
 self.addEventListener("fetch", (e) => {
-  if (e.request.method !== "GET" || new URL(e.request.url).origin !== location.origin) return;
+  const url = new URL(e.request.url);
+  if (e.request.method !== "GET" || url.origin !== location.origin) return;
+
+  if (url.pathname.includes("/ml/")) {
+    e.respondWith(
+      caches.open(ML_CACHE).then(async (c) => {
+        const hit = await c.match(e.request, { ignoreSearch: true });
+        if (hit) return hit;
+        const res = await fetch(e.request);
+        if (res.ok) c.put(e.request, res.clone());
+        return res;
+      })
+    );
+    return;
+  }
+
   e.respondWith(
     fetch(e.request)
       .then((res) => {
