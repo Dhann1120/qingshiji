@@ -1,7 +1,7 @@
 // 离线缓存
 // - 页面和脚本：优先走网络（保证拿到最新版本），没网时用缓存
 // - 识别模型（ml/）：优先用缓存，只下载一次；单独一个缓存，应用更新时不会被清掉
-const CACHE = "qsj-v3";
+const CACHE = "qsj-202612010000";
 const ML_CACHE = "qsj-ml-v1"; // 换模型文件时才改这个
 const FILES = [
   "./",
@@ -18,7 +18,8 @@ const FILES = [
 ];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)));
+  // cache: "reload" 绕过浏览器 HTTP 缓存，确保存进来的是这一版的文件
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: "reload" })))));
   self.skipWaiting();
 });
 
@@ -48,8 +49,10 @@ self.addEventListener("fetch", (e) => {
     return;
   }
 
+  // no-cache：每次都向服务器确认是否有新版（没变时只回 304，几乎不耗流量），
+  // 避免 GitHub Pages 的 10 分钟 HTTP 缓存造成“新页面 + 旧脚本”
   e.respondWith(
-    fetch(e.request)
+    fetch(e.request, { cache: "no-cache" })
       .then((res) => {
         const copy = res.clone();
         caches.open(CACHE).then((c) => c.put(e.request, copy));
