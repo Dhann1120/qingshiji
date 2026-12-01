@@ -507,14 +507,32 @@ function renderFoods() {
   let list = allFoods();
   if (currentCat === "自定义") list = list.filter((f) => f.custom);
   else if (currentCat !== "全部") list = list.filter((f) => f.cat === currentCat);
-  if (q) list = list.filter((f) => f.name.includes(q) || (f.a && f.a.includes(q)));
+  let hint = "";
+  if (q) {
+    const exact = list.filter((f) => f.name.includes(q) || (f.a && f.a.includes(q)));
+    // 没有完全匹配时（错别字、叫法不同），按字的重合程度找最接近的
+    if (!exact.length && q.length >= 2) {
+      const chars = [...new Set(q)];
+      const fuzzy = list
+        .map((f) => {
+          const text = f.name + " " + (f.a || "");
+          return { f, score: chars.filter((ch) => text.includes(ch)).length / chars.length };
+        })
+        .filter((x) => x.score >= 0.5)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 10)
+        .map((x) => x.f);
+      if (fuzzy.length) hint = `<li class="empty">没有「${escapeHtml(q)}」，是不是要找：</li>`;
+      list = fuzzy;
+    } else list = exact;
+  }
 
   const ul = $("#food-results");
   if (!list.length) {
     ul.innerHTML = `<li class="empty">没找到「${escapeHtml(q)}」，可以添加自定义食物</li>`;
     return;
   }
-  ul.innerHTML = list
+  ul.innerHTML = hint + list
     .map((f, i) => {
       const unitInfo = f.unit && f.ug ? `1${f.unit}≈${f.ug}g · ` : "";
       return `<li data-i="${i}">
