@@ -11,7 +11,7 @@ cp <项目>/tools/embed_text.mjs <项目>/tools/food_en.json /tmp/qsj-ml/
 node embed_text.mjs <项目>/foods.js <项目>/ml/food-embeddings.json
 ```
 
-3. 把 sw.js 里的 `ML_CACHE` 版本号加一，让手机重新下载新的特征文件。
+3. 用 `tools/release.sh` 发布即可，特征文件会跟页面一起更新（不用改 `ML_CACHE`，那个只在换模型时改，否则手机会重新下载 23MB 的模型）。
 
 # 发布新版本
 

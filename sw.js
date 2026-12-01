@@ -1,7 +1,7 @@
 // 离线缓存
 // - 页面和脚本：优先走网络（保证拿到最新版本），没网时用缓存
 // - 识别模型（ml/）：优先用缓存，只下载一次；单独一个缓存，应用更新时不会被清掉
-const CACHE = "qsj-202612011402";
+const CACHE = "qsj-202612011410";
 const ML_CACHE = "qsj-ml-v1"; // 换模型文件时才改这个
 const FILES = [
   "./",
@@ -29,6 +29,9 @@ self.addEventListener("activate", (e) => {
     caches
       .keys()
       .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== ML_CACHE).map((k) => caches.delete(k))))
+      // 旧版本把食物特征文件存在模型缓存里，删掉，以后跟页面一起更新
+      .then(() => caches.open(ML_CACHE))
+      .then((c) => c.delete("ml/food-embeddings.json", { ignoreSearch: true }))
   );
   self.clients.claim();
 });
@@ -37,7 +40,8 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== location.origin) return;
 
-  if (url.pathname.includes("/ml/")) {
+  // 模型和运行库很大且不会变：缓存优先；食物特征文件会随食物库更新，走下面的“先问服务器”
+  if (url.pathname.includes("/ml/") && !url.pathname.endsWith("food-embeddings.json")) {
     e.respondWith(
       caches.open(ML_CACHE).then(async (c) => {
         const hit = await c.match(e.request, { ignoreSearch: true });

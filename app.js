@@ -507,7 +507,7 @@ function renderFoods() {
   let list = allFoods();
   if (currentCat === "自定义") list = list.filter((f) => f.custom);
   else if (currentCat !== "全部") list = list.filter((f) => f.cat === currentCat);
-  if (q) list = list.filter((f) => f.name.includes(q));
+  if (q) list = list.filter((f) => f.name.includes(q) || (f.a && f.a.includes(q)));
 
   const ul = $("#food-results");
   if (!list.length) {
