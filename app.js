@@ -64,7 +64,10 @@ function calcTargets(pr) {
     bmr = 10 * weight + 6.25 * height - 5 * age + (male ? 5 : -161);
     formula = "Mifflin-St Jeor";
   }
-  const tdee = bmr * activity;
+  // 公式估计的消耗；有足够的饮食和体重记录后，按实际体重变化校准
+  const tdeeFormula = bmr * activity;
+  const calib = calibration(tdeeFormula);
+  const tdee = calib.status === "ok" && calib.on ? tdeeFormula * calib.factor : tdeeFormula;
 
   // 热量缺口：设了目标体重 + 日期时按日期倒推，否则按选择的减重速度
   const lose = goal === "lose";
@@ -104,6 +107,8 @@ function calcTargets(pr) {
   return {
     bmr: r0(bmr),
     tdee: r0(tdee),
+    tdeeFormula: r0(tdeeFormula),
+    calib,
     kcal: r0(kcal),
     p: r0(protein),
     c: r0(carb),
@@ -730,6 +735,7 @@ $("#profile-form").addEventListener("submit", (e) => {
     deficit: +el.deficit.value,
     targetWeight: +el.targetWeight.value > 0 ? +el.targetWeight.value : null,
     targetDate: el.targetDate.value || null,
+    autoCalib: profile?.autoCalib, // 页面上单独开关，保存档案时保留
   };
   store.set("dt_profile", profile);
   // 档案里改了体重，也记到体重趋势里（今天）
@@ -805,7 +811,7 @@ function renderProfileResult() {
     <h2>你的每日目标</h2>
     <div class="result-grid">
       <div><small>基础代谢 BMR</small><b>${t.bmr} kcal</b></div>
-      <div><small>每日总消耗 TDEE</small><b>${t.tdee} kcal</b></div>
+      <div><small>每日总消耗 TDEE${t.tdee !== t.tdeeFormula ? "（已校准）" : ""}</small><b>${t.tdee} kcal</b></div>
       <div><small>每日摄入目标</small><b>${t.kcal} kcal</b></div>
       <div><small>BMI</small><b>${t.bmi}</b></div>
       <div><small>蛋白质</small><b>${t.p} g</b></div>
@@ -813,10 +819,20 @@ function renderProfileResult() {
       <div><small>脂肪</small><b>${t.f} g</b></div>
       <div><small>计算公式</small><b style="font-size:13px">${t.formula}</b></div>
     </div>
+    ${calibNote(t)}
     ${mealPlanNote(t)}
     ${note}`;
   $("#profile-result").classList.remove("hidden");
 }
+
+// 开关自动校准
+$("#profile-result").addEventListener("click", (e) => {
+  if (e.target.id !== "calib-toggle") return;
+  profile.autoCalib = profile.autoCalib === false;
+  store.set("dt_profile", profile);
+  renderProfileResult();
+  toast(profile.autoCalib ? "已采用校准后的消耗" : "已改回只用公式");
+});
 
 // ============ 备份：导出 / 导入 ============
 // 所有数据都存在 dt_ 开头的 localStorage 键里，整体导出、整体导入

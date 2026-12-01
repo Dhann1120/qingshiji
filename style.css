@@ -271,3 +271,13 @@ button.danger { color: var(--red); border-color: var(--red); }
 #snap-hint { margin: 8px 2px 0; line-height: 1.5; }
 .meal-hint { margin: -2px 0 4px; }
 .empty small { display: block; margin-top: 6px; }
+
+.link-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--green);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}

@@ -8,7 +8,7 @@ msg="${1:?请写一句提交说明}"
 ver=$(date +%Y%m%d%H%M)
 
 # index.html 里的 style.css / *.js 引用统一加 ?v=版本号（已有的就替换）
-sed -E -i '' "s#(href=\"style\.css)(\?v=[0-9]+)?\"#\1?v=${ver}\"#; s#(src=\"(foods|plan|weight|recognize|app)\.js)(\?v=[0-9]+)?\"#\1?v=${ver}\"#g" index.html
+sed -E -i '' "s#(href=\"style\.css)(\?v=[0-9]+)?\"#\1?v=${ver}\"#; s#(src=\"(foods|plan|weight|recognize|calib|app)\.js)(\?v=[0-9]+)?\"#\1?v=${ver}\"#g" index.html
 # 页面离线缓存版本（模型缓存 ML_CACHE 不动）
 sed -E -i '' "s#const CACHE = \"qsj-[^\"]+\";#const CACHE = \"qsj-${ver}\";#" sw.js
 
