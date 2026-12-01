@@ -852,6 +852,32 @@ $("#profile-result").addEventListener("click", (e) => {
   toast(profile.autoCalib ? "已采用校准后的消耗" : "已改回只用公式");
 });
 
+// ============ 外观：跟随系统 / 浅色 / 深色 ============
+function applyTheme(theme) {
+  const root = document.documentElement;
+  if (theme === "light" || theme === "dark") root.dataset.theme = theme;
+  else delete root.dataset.theme;
+  // 手机状态栏颜色：手动选了就固定，跟随系统时按系统切换
+  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.remove());
+  const colors = { light: "#2f9e6e", dark: "#111513" };
+  const modes = theme === "light" || theme === "dark" ? [theme] : ["light", "dark"];
+  for (const mode of modes) {
+    const m = document.createElement("meta");
+    m.name = "theme-color";
+    m.content = colors[mode];
+    if (modes.length > 1) m.media = `(prefers-color-scheme: ${mode})`;
+    document.head.appendChild(m);
+  }
+  setSeg($("#theme-seg"), "theme", theme);
+}
+$("#theme-seg").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  store.set("dt_theme", b.dataset.theme);
+  applyTheme(b.dataset.theme);
+});
+applyTheme(store.get("dt_theme", "auto"));
+
 // ============ 备份：导出 / 导入 ============
 // 所有数据都存在 dt_ 开头的 localStorage 键里，整体导出、整体导入
 const DATA_KEYS = ["dt_profile", "dt_logs", "dt_custom", "dt_plan", "dt_done", "dt_snack", "dt_weights"];

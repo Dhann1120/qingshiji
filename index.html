@@ -4,14 +4,22 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="theme-color" content="#2f9e6e" />
+  <meta name="theme-color" content="#2f9e6e" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111513" media="(prefers-color-scheme: dark)" />
+  <script>
+    // 尽早应用手动选的外观，避免打开时先闪一下浅色
+    try {
+      var t = JSON.parse(localStorage.getItem("dt_theme"));
+      if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+    } catch (e) {}
+  </script>
   <meta name="apple-mobile-web-app-title" content="轻食记" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
   <link rel="icon" type="image/png" href="icons/icon-192.png" />
   <title>轻食记</title>
-  <link rel="stylesheet" href="style.css?v=202612011423" />
+  <link rel="stylesheet" href="style.css?v=202612011427" />
 </head>
 <body>
   <main>
@@ -180,6 +188,15 @@
       <div id="profile-result" class="card hidden"></div>
 
       <div class="card">
+        <h2>外观</h2>
+        <div class="seg theme-seg" id="theme-seg">
+          <button type="button" data-theme="auto">跟随系统</button>
+          <button type="button" data-theme="light">浅色</button>
+          <button type="button" data-theme="dark">深色</button>
+        </div>
+      </div>
+
+      <div class="card">
         <h2>数据</h2>
         <p class="muted">所有数据只保存在这台设备的浏览器里，不会上传。</p>
         <button id="export-data" class="ghost block">导出数据（备份）</button>
@@ -277,11 +294,11 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script src="foods.js?v=202612011423"></script>
-  <script src="plan.js?v=202612011423"></script>
-  <script src="weight.js?v=202612011423"></script>
-  <script src="recognize.js?v=202612011423"></script>
-  <script src="calib.js?v=202612011423"></script>
-  <script src="app.js?v=202612011423"></script>
+  <script src="foods.js?v=202612011427"></script>
+  <script src="plan.js?v=202612011427"></script>
+  <script src="weight.js?v=202612011427"></script>
+  <script src="recognize.js?v=202612011427"></script>
+  <script src="calib.js?v=202612011427"></script>
+  <script src="app.js?v=202612011427"></script>
 </body>
 </html>
